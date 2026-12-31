@@ -150,17 +150,17 @@
     <canvas id="hiddenCanvas" width="16" height="16" style="display:none;"></canvas>
 
     <script>
-        const levels =;
-        let gridData = Array(256).fill(null).map(() => ({ r: 0, g: 0, b: 0 }));
+        const levels = new Array(0, 85, 170, 255);
+        let gridData = Array.from({ length: 256 }, () => ({ r: 0, g: 0, b: 0 }));
         let selectedColor = { r: 3, g: 3, b: 3 };
         let isDrawing = false;
 
         function toHex(val2bit) {
-            return levels[val2bit].toString(16).padStart(2, '0');
+            return levels.at(val2bit).toString(16).padStart(2, '0');
         }
 
         function rgb2ToCss(c) {
-            return #${toHex(c.r)}${toHex(c.g)}${toHex(c.b)};
+            return '#' + toHex(c.r) + toHex(c.g) + toHex(c.b);
         }
 
         function nearest2Bit(val255) {
@@ -174,7 +174,7 @@
                     for (let b = 0; b < 4; b++) {
                         const swatch = document.createElement('div');
                         swatch.className = 'swatch';
-                        const c = { r, g, b };
+                        const c = { r: r, g: g, b: b };
                         swatch.style.backgroundColor = rgb2ToCss(c);
                         if (r === 3 && g === 3 && b === 3) swatch.classList.add('active');
                         swatch.onclick = () => {
@@ -194,7 +194,6 @@
             for (let i = 0; i < 256; i++) {
                 const div = document.createElement('div');
                 div.className = 'pixel';
-                div.dataset.index = i;
                 div.onmousedown = () => { isDrawing = true; paintPixel(i); };
                 div.onmouseenter = () => { if (isDrawing) paintPixel(i); };
                 gridEl.appendChild(div);
@@ -203,24 +202,26 @@
         }
 
         function paintPixel(index) {
-            gridData[index] = { ...selectedColor };
-            document.querySelectorAll('.pixel')[index].style.backgroundColor = rgb2ToCss(selectedColor);
+            gridData.at(index).r = selectedColor.r;
+            gridData.at(index).g = selectedColor.g;
+            gridData.at(index).b = selectedColor.b;
+            document.querySelectorAll('.pixel').item(index).style.backgroundColor = rgb2ToCss(selectedColor);
         }
 
         function refreshGridVisual() {
             const pixels = document.querySelectorAll('.pixel');
             for (let i = 0; i < 256; i++) {
-                pixels[i].style.backgroundColor = rgb2ToCss(gridData[i]);
+                pixels.item(i).style.backgroundColor = rgb2ToCss(gridData.at(i));
             }
         }
 
         function clearGrid() {
-            gridData = Array(256).fill(null).map(() => ({ r: 0, g: 0, b: 0 }));
+            gridData = Array.from({ length: 256 }, () => ({ r: 0, g: 0, b: 0 }));
             refreshGridVisual();
         }
 
         function fillGrid() {
-            gridData = Array(256).fill(null).map(() => ({ ...selectedColor }));
+            gridData = Array.from({ length: 256 }, () => ({ r: selectedColor.r, g: selectedColor.g, b: selectedColor.b }));
             refreshGridVisual();
         }
 
@@ -229,7 +230,7 @@
         }
 
         document.getElementById('imageInput').addEventListener('change', function(e) {
-            const file = e.target.files[0];
+            const file = e.target.files.item(0);
             if (!file) return;
             const reader = new FileReader();
             reader.onload = function(event) {
@@ -241,10 +242,9 @@
                     ctx.drawImage(img, 0, 0, 16, 16);
                     const imgData = ctx.getImageData(0, 0, 16, 16).data;
                     for (let i = 0; i < 256; i++) {
-                        const r = nearest2Bit(imgData[i * 4]);
-                        const g = nearest2Bit(imgData[i * 4 + 1]);
-                        const b = nearest2Bit(imgData[i * 4 + 2]);
-                        gridData[i] = { r, g, b };
+                        gridData.at(i).r = nearest2Bit(imgData.at(i * 4));
+                        gridData.at(i).g = nearest2Bit(imgData.at(i * 4 + 1));
+                        gridData.at(i).b = nearest2Bit(imgData.at(i * 4 + 2));
                     }
                     refreshGridVisual();
                 };
@@ -261,7 +261,7 @@
             }
             const statusBox = document.getElementById('statusBox');
             statusBox.style.display = 'block';
-            statusBox.innerHTML = '⏳ Enviando imagem para o servidor...';
+            statusBox.textContent = '⏳ Enviando imagem para o servidor...';
 
             try {
                 const res = await fetch('/upload', {
@@ -271,4 +271,19 @@
                 });
                 const data = await res.json();
                 if (data.ok) {
-                    const baseUrl = window.location.origin;
+                    const link = window.location.origin + '/pixel?sid=' + encodeURIComponent(sid);
+                    statusBox.innerHTML = '✅ <b>Imagem pronta!</b> Cole o link abaixo no seu HTTP Transmitter:<code>' + link + '</code>';
+                } else {
+                    statusBox.textContent = '❌ Erro: ' + data.error;
+                }
+            } catch (err) {
+                statusBox.textContent = '❌ Erro de conexão com o servidor.';
+            }
+        }
+
+        buildPalette();
+        buildGrid();
+        randomSid();
+    </script>
+</body>
+</html>
