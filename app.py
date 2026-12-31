@@ -2,7 +2,7 @@ import os
 import time
 from flask import Flask, render_template, request, jsonify
 
-app = Flask(_name_)
+app = Flask(__name__)
 
 STORAGE = {}
 EXPIRATION_SECONDS = 1800  # 30 minutos
@@ -97,6 +97,6 @@ def processar_requisicao_roblox():
     px = STORAGE[sid]["pixels"][pos]
     return jsonify({"value": montar_resposta_cor(px)})
 
-if _name_ == "_main_":
+if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
