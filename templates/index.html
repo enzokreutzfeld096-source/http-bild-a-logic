@@ -1,1 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Construa Lógica BR - Conversor de Imagem 16x16</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121212;
+            color: #f0f0f0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+        h1 { color: #00d2ff; margin-bottom: 5px; text-align: center; }
+        p.sub { color: #aaa; margin-top: 0; margin-bottom: 20px; text-align: center; }
+        .container {
+            background: #1e1e1e;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            max-width: 520px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 15px;
+            width: 100%;
+        }
+        input[type="file"] { display: none; }
+        .btn {
+            background: #2b2b2b;
+            color: white;
+            border: 1px solid #444;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .btn:hover { background: #3a3a3a; }
+        .btn-primary { background: #0088cc; border-color: #00aaff; }
+        .btn-primary:hover { background: #0099e6; }
+        .btn-success { background: #28a745; border-color: #34ce57; width: 100%; font-size: 16px; padding: 12px; margin-top: 10px; }
+        .btn-success:hover { background: #218838; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(16, 1fr);
+            gap: 1px;
+            background: #333;
+            border: 2px solid #555;
+            width: 320px;
+            height: 320px;
+            user-select: none;
+            margin-bottom: 15px;
+        }
+        .pixel {
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            cursor: crosshair;
+        }
+        .palette {
+            display: grid;
+            grid-template-columns: repeat(16, 1fr);
+            gap: 2px;
+            width: 320px;
+            margin-bottom: 15px;
+        }
+        .swatch {
+            width: 18px;
+            height: 18px;
+            border-radius: 3px;
+            cursor: pointer;
+            border: 1px solid #444;
+        }
+        .swatch.active { border: 2px solid #fff; transform: scale(1.2); }
+        .sid-box {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        .sid-box input {
+            flex: 1;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #444;
+            background: #121212;
+            color: #00ff88;
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .status {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 6px;
+            background: #252525;
+            width: 100%;
+            box-sizing: border-box;
+            font-size: 14px;
+            word-break: break-all;
+            display: none;
+        }
+        .status code { color: #ffcc00; display: block; margin-top: 5px; font-size: 13px; }
+    </style>
+</head>
+<body>
 
+    <h1>Construa Lógica BR 🎨</h1>
+    <p class="sub">Conversor de Imagem & Editor 16x16 (Painel RGB2 - 64 Cores)</p>
+
+    <div class="container">
+        <div class="controls">
+            <label class="btn btn-primary">
+                📁 Escolher Imagem
+                <input type="file" id="imageInput" accept="image/*">
+            </label>
+            <button class="btn" onclick="clearGrid()">🗑️ Limpar Tela</button>
+            <button class="btn" onclick="fillGrid()">🪣 Preencher Tudo</button>
+        </div>
+
+        <div class="grid" id="grid"></div>
+
+        <div style="font-size: 12px; color: #aaa; margin-bottom: 5px;">Paleta Oficial do Painel (64 Cores):</div>
+        <div class="palette" id="palette"></div>
+
+        <div class="sid-box">
+            <label for="sidInput"><strong>Seu SID:</strong></label>
+            <input type="text" id="sidInput" placeholder="Ex: 4829">
+            <button class="btn" onclick="randomSid()">🎲 Gerar</button>
+        </div>
+
+        <button class="btn btn-success" onclick="sendToGame()">🚀 Enviar para o Jogo</button>
+
+        <div class="status" id="statusBox"></div>
+    </div>
+
+    <canvas id="hiddenCanvas" width="16" height="16" style="display:none;"></canvas>
+
+    <script>
+        const levels =;
+        let gridData = Array(256).fill(null).map(() => ({ r: 0, g: 0, b: 0 }));
+        let selectedColor = { r: 3, g: 3, b: 3 };
+        let isDrawing = false;
+
+        function toHex(val2bit) {
+            return levels[val2bit].toString(16).padStart(2, '0');
+        }
+
+        function rgb2ToCss(c) {
+            return #${toHex(c.r)}${toHex(c.g)}${toHex(c.b)};
+        }
+
+        function nearest2Bit(val255) {
+            return Math.min(3, Math.max(0, Math.round(val255 / 85)));
+        }
+
+        function buildPalette() {
+            const paletteEl = document.getElementById('palette');
+            for (let r = 0; r < 4; r++) {
+                for (let g = 0; g < 4; g++) {
+                    for (let b = 0; b < 4; b++) {
+                        const swatch = document.createElement('div');
+                        swatch.className = 'swatch';
+                        const c = { r, g, b };
+                        swatch.style.backgroundColor = rgb2ToCss(c);
+                        if (r === 3 && g === 3 && b === 3) swatch.classList.add('active');
+                        swatch.onclick = () => {
+                            document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+                            swatch.classList.add('active');
+                            selectedColor = c;
+                        };
+                        paletteEl.appendChild(swatch);
+                    }
+                }
+            }
+        }
+
+        function buildGrid() {
+            const gridEl = document.getElementById('grid');
+            gridEl.innerHTML = '';
+            for (let i = 0; i < 256; i++) {
+                const div = document.createElement('div');
+                div.className = 'pixel';
+                div.dataset.index = i;
+                div.onmousedown = () => { isDrawing = true; paintPixel(i); };
+                div.onmouseenter = () => { if (isDrawing) paintPixel(i); };
+                gridEl.appendChild(div);
+            }
+            window.onmouseup = () => { isDrawing = false; };
+        }
+
+        function paintPixel(index) {
+            gridData[index] = { ...selectedColor };
+            document.querySelectorAll('.pixel')[index].style.backgroundColor = rgb2ToCss(selectedColor);
+        }
+
+        function refreshGridVisual() {
+            const pixels = document.querySelectorAll('.pixel');
+            for (let i = 0; i < 256; i++) {
+                pixels[i].style.backgroundColor = rgb2ToCss(gridData[i]);
+            }
+        }
+
+        function clearGrid() {
+            gridData = Array(256).fill(null).map(() => ({ r: 0, g: 0, b: 0 }));
+            refreshGridVisual();
+        }
+
+        function fillGrid() {
+            gridData = Array(256).fill(null).map(() => ({ ...selectedColor }));
+            refreshGridVisual();
+        }
+
+        function randomSid() {
+            document.getElementById('sidInput').value = Math.floor(100000 + Math.random() * 900000);
+        }
+
+        document.getElementById('imageInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.getElementById('hiddenCanvas');
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, 16, 16);
+                    ctx.drawImage(img, 0, 0, 16, 16);
+                    const imgData = ctx.getImageData(0, 0, 16, 16).data;
+                    for (let i = 0; i < 256; i++) {
+                        const r = nearest2Bit(imgData[i * 4]);
+                        const g = nearest2Bit(imgData[i * 4 + 1]);
+                        const b = nearest2Bit(imgData[i * 4 + 2]);
+                        gridData[i] = { r, g, b };
+                    }
+                    refreshGridVisual();
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        async function sendToGame() {
+            const sid = document.getElementById('sidInput').value.trim();
+            if (!sid) {
+                alert('Digite ou gere um código SID antes de enviar!');
+                return;
+            }
+            const statusBox = document.getElementById('statusBox');
+            statusBox.style.display = 'block';
+            statusBox.innerHTML = '⏳ Enviando imagem para o servidor...';
+
+            try {
+                const res = await fetch('/upload', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sid: sid, pixels: gridData })
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    const baseUrl = window.location.origin;
