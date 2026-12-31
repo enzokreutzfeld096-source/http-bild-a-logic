@@ -19,28 +19,24 @@ def montar_16_bits(pos, px, reset_bit=0):
     g1, g2 = g & 1, (g >> 1) & 1
     b1, b2 = b & 1, (b >> 1) & 1
 
-    # Da direita (Bit 0) para a esquerda (Bit 15):
-    # Bits 0..5 (6 pinos da direita): Cores RGB
-    # Bit 6: Clock / Set Enabled (1)
-    # Bit 7: Reset (0 durante o desenho, 1 só no começo)
-    # Bits 8..15 (8 pinos da esquerda): Cursor Pos In (0 a 255)
+    # Mapeamento exato dos 16 pinos de saída de Received GET (Bit 0 = direita -> Bit 15 = esquerda):
     bits_lsb = [
-        b1,              # Bit 0: B1
-        g1,              # Bit 1: G1
-        r1,              # Bit 2: R1
-        b2,              # Bit 3: B2
-        g2,              # Bit 4: G2
-        r2,              # Bit 5: R2
-        1,               # Bit 6: Set Enabled / Clock
-        reset_bit,       # Bit 7: Reset
-        (pos >> 0) & 1,  # Bit 8: Cursor Pos 1
-        (pos >> 1) & 1,  # Bit 9: Cursor Pos 2
-        (pos >> 2) & 1,  # Bit 10: Cursor Pos 4
-        (pos >> 3) & 1,  # Bit 11: Cursor Pos 8
-        (pos >> 4) & 1,  # Bit 12: Cursor Pos 16
-        (pos >> 5) & 1,  # Bit 13: Cursor Pos 32
-        (pos >> 6) & 1,  # Bit 14: Cursor Pos 64
-        (pos >> 7) & 1   # Bit 15: Cursor Pos 128
+        1,               # Bit 0: Clock / Set Position Mode (pulso ativo)
+        b1,              # Bit 1: B1
+        g1,              # Bit 2: G1
+        r1,              # Bit 3: R1
+        b2,              # Bit 4: B2
+        g2,              # Bit 5: G2
+        r2,              # Bit 6: R2
+        reset_bit,       # Bit 7: Reset (0 durante o desenho, 1 só no início)
+        (pos >> 0) & 1,  # Bit 8: Cursor Pos 1 (X1)
+        (pos >> 1) & 1,  # Bit 9: Cursor Pos 2 (X2)
+        (pos >> 2) & 1,  # Bit 10: Cursor Pos 4 (X4)
+        (pos >> 3) & 1,  # Bit 11: Cursor Pos 8 (X8)
+        (pos >> 4) & 1,  # Bit 12: Cursor Pos 16 (Y1)
+        (pos >> 5) & 1,  # Bit 13: Cursor Pos 32 (Y2)
+        (pos >> 6) & 1,  # Bit 14: Cursor Pos 64 (Y4)
+        (pos >> 7) & 1   # Bit 15: Cursor Pos 128 (Y8)
     ]
     return "".join(str(bit) for bit in bits_lsb)[::-1]
 
@@ -90,7 +86,6 @@ def processar_requisicao_roblox():
 
     if pos == -1:
         registro["index"] = 0
-        # Manda 1 apenas no Bit 7 (Reset) antes de começar a desenhar
         return jsonify({"value": "0000000010000000"})
 
     if pos >= 256:
