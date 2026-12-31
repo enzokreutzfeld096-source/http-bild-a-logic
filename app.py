@@ -2,7 +2,7 @@ import os
 import time
 from flask import Flask, render_template, request, jsonify
 
-app = Flask(_name_)
+app = Flask(__name__)
 
 # Armazena as imagens na RAM: { "sid": {"pixels": [...], "index": 0, "time": timestamp} }
 STORAGE = {}
@@ -117,6 +117,6 @@ def processar_requisicao_roblox():
     return jsonify({"value": valor_16_bits})
 
 
-if _name_ == "_main_":
+if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
