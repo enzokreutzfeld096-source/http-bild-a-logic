@@ -5,7 +5,7 @@ from flask import Flask, render_template, request, jsonify
 app = Flask("app")
 
 STORAGE = {}
-EXPIRATION_SECONDS = 1800  # 30 minutos
+EXPIRATION_SECONDS = 1800
 
 def cleanup_old_images():
     now = time.time()
@@ -13,42 +13,29 @@ def cleanup_old_images():
     for sid in expired:
         del STORAGE[sid]
 
-def extrair_posicao_do_jogo(req):
-    # O Transmissor HTTP envia {"value": "00100110"} via form-urlencoded ou JSON
-    val = req.form.get("value") or req.args.get("value")
-    if not val:
-        body = req.get_json(silent=True) or {}
-        val = body.get("value")
-
-    if val is not None:
-        s = str(val).strip()
-        # Se vier como string binária de 8 ou 16 bits (ex: "00100110")
-        if s and all(c in "01" for c in s):
-            return int(s[-8:], 2)
-        try:
-            return max(0, min(255, int(s)))
-        except ValueError:
-            pass
-    return 0
-
-def montar_resposta_cor(px):
+def montar_16_bits(pos, px):
     r, g, b = int(px["r"]), int(px["g"]), int(px["b"])
     r1, r2 = r & 1, (r >> 1) & 1
     g1, g2 = g & 1, (g >> 1) & 1
     b1, b2 = b & 1, (b >> 1) & 1
 
-    # Coloca os 6 bits de cor nos bits mais altos (lado esquerdo, onde o seu circuito lê)
-    # e mantém o pulso de clock ativo
     bits_lsb = [
-        0, 0, 0, 0, 0, 0, 0, 0,
-        1,   # Bit 8: Pulso / Ativo
-        b1,  # Bit 9
-        b2,  # Bit 10
-        g1,  # Bit 11
-        g2,  # Bit 12
-        r1,  # Bit 13
-        r2,  # Bit 14
-        1    # Bit 15: Clock / Escrita
+        (pos >> 0) & 1,
+        (pos >> 1) & 1,
+        (pos >> 2) & 1,
+        (pos >> 3) & 1,
+        (pos >> 4) & 1,
+        (pos >> 5) & 1,
+        (pos >> 6) & 1,
+        (pos >> 7) & 1,
+        r1,
+        r2,
+        g1,
+        g2,
+        b1,
+        b2,
+        1,
+        1
     ]
     return "".join(str(bit) for bit in bits_lsb)[::-1]
 
@@ -73,6 +60,7 @@ def upload():
 
     STORAGE[sid] = {
         "pixels": pixels,
+        "index": 0,
         "time": time.time(),
     }
     return jsonify({"ok": True, "sid": sid})
@@ -82,7 +70,6 @@ def pixel_route():
     return processar_requisicao_roblox()
 
 def processar_requisicao_roblox():
-    # Lê o SID tanto do cabeçalho "Password" (padrão do jogo!) quanto da URL ?sid=
     sid = (
         request.headers.get("Password")
         or request.args.get("sid")
@@ -93,10 +80,12 @@ def processar_requisicao_roblox():
     if not sid or sid not in STORAGE:
         return jsonify({"value": "0000000000000000"})
 
-    pos = extrair_posicao_do_jogo(request)
-    px = STORAGE[sid]["pixels"][pos]
-    return jsonify({"value": montar_resposta_cor(px)})
+    registro = STORAGE[sid]
+    pos = registro["index"]
 
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
+    if pos >= 256:
+        return jsonify({"value": "0000000000000000"})
+
+    registro["index"] += 1
+    px = registro["pixels"][pos]
+    return jsonify({"value": montar_16_bits(pos, px)})
